@@ -56,9 +56,9 @@ const upload = multer({
   }
 });
 
-// Student Profile Routes
-router.get("/profile", getStudentProfile);
-router.patch("/profile", updateStudentProfile);
+// Student Profile Routes (Protected)
+router.get("/profile", protect, getStudentProfile);
+router.patch("/profile", protect, updateStudentProfile);
 
 // Resume Routes (Protected)
 router.post(

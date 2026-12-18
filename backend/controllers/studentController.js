@@ -4,16 +4,45 @@ const User = require("../models/User");
 const fs = require("fs");
 const path = require("path");
 
+// Find or Create Student Profile
+const getOrCreateStudent = async (userId) => {
+  const user = await User.findById(userId).select(
+    "name email rollNumber"
+  );
+
+  if (!user) {
+    return null;
+  }
+
+  const student = await Student.findOneAndUpdate(
+    { userId: user._id },
+    {
+      $setOnInsert: {
+        userId: user._id,
+        name: user.name,
+        email: user.email,
+        rollNumber: user.rollNumber,
+      },
+    },
+    {
+      new: true,
+      upsert: true,
+      runValidators: true,
+      setDefaultsOnInsert: true,
+    }
+  );
+
+  return student;
+};
+
 // GET Student Profile
 const getStudentProfile = async (req, res) => {
   try {
-    const student = await Student.findOne({
-      userId: req.user.id,
-    });
+    const student = await getOrCreateStudent(req.user.id);
 
     if (!student) {
       return res.status(404).json({
-        message: "Student not found",
+        message: "User not found",
       });
     }
 
@@ -48,6 +77,12 @@ const updateStudentProfile = async (req, res) => {
       }
     });
 
+    if (Object.keys(updates).length === 0) {
+      return res.status(400).json({
+        message: "No valid profile fields provided",
+      });
+    }
+
     if (updates.skills !== undefined) {
       if (!Array.isArray(updates.skills)) {
         return res.status(400).json({
@@ -71,17 +106,19 @@ const updateStudentProfile = async (req, res) => {
       }
     }
 
+    const existingStudent = await getOrCreateStudent(req.user.id);
+
+    if (!existingStudent) {
+      return res.status(404).json({
+        message: "User not found",
+      });
+    }
+
     const student = await Student.findOneAndUpdate(
       { userId: req.user.id },
       { $set: updates },
       { new: true, runValidators: true }
     );
-
-    if (!student) {
-      return res.status(404).json({
-        message: "Student not found",
-      });
-    }
 
     return res.status(200).json({
       message: "Profile updated successfully",
@@ -108,7 +145,6 @@ const uploadResume = async (req, res) => {
 
     newFilePath = req.file.path;
 
-    // Find authenticated User
     const user = await User.findById(req.user.id);
 
     if (!user) {
@@ -119,7 +155,6 @@ const uploadResume = async (req, res) => {
       });
     }
 
-    // Find or create Student profile
     let student = await Student.findOne({
       userId: user._id,
     });
@@ -143,7 +178,6 @@ const uploadResume = async (req, res) => {
 
     await student.save();
 
-    // Delete old file only after successful database save
     if (oldFileUrl) {
       const oldFileName = path.basename(oldFileUrl);
 
@@ -165,7 +199,6 @@ const uploadResume = async (req, res) => {
       message: "Resume uploaded successfully",
       resume: student.resume,
     });
-
   } catch (error) {
     if (newFilePath) {
       await fs.promises.unlink(newFilePath).catch(() => {});
@@ -195,7 +228,6 @@ const getResume = async (req, res) => {
       message: "Resume fetched successfully",
       resume: student.resume,
     });
-
   } catch (error) {
     return res.status(500).json({
       message: "Error fetching resume",
@@ -229,7 +261,6 @@ const downloadResume = async (req, res) => {
     await fs.promises.access(filePath);
 
     return res.download(filePath, student.resume.fileName);
-
   } catch (error) {
     if (error.code === "ENOENT") {
       return res.status(404).json({
