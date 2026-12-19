@@ -7,6 +7,8 @@ import RegistrationScreen from "../screens/RegistrationScreen";
 import LoginScreen from "../screens/LoginScreen";
 import SkillsScreen from "../screens/SkillsScreen";
 import ResumeScreen from "../screens/ResumeScreen";
+import ProfileScreen from "../screens/ProfileScreen";
+import EditProfileScreen from "../screens/EditProfileScreen";
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
@@ -35,6 +37,13 @@ function MainTabs({ token }) {
           />
         )}
       />
+
+      <Tab.Screen
+        name="Profile"
+        children={(props) => (
+          <ProfileScreen {...props} token={token} />
+        )}
+      />
     </Tab.Navigator>
   );
 }
@@ -57,12 +66,20 @@ export default function AppNavigator({ token, onLogin }) {
           </Stack.Screen>
         </>
       ) : (
-        <Stack.Screen
-          name="Main"
-          options={{ headerShown: false }}
-        >
-          {() => <MainTabs token={token} />}
-        </Stack.Screen>
+        <>
+          <Stack.Screen
+            name="Main"
+            options={{ headerShown: false }}
+          >
+            {() => <MainTabs token={token} />}
+          </Stack.Screen>
+
+          <Stack.Screen
+            name="EditProfile"
+            component={EditProfileScreen}
+            options={{ title: "Edit Profile" }}
+          />
+        </>
       )}
     </Stack.Navigator>
   );
